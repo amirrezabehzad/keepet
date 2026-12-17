@@ -27,13 +27,14 @@ import (
 )
 
 type App struct {
-	GoogleHTTP *http.Client
-	DB         *pgxpool.Pool
-	Templates  *template.Template
-	Location   *time.Location
-	Triage     []Question
-	chatCancel context.CancelFunc
-	chatDone   chan struct{}
+	GoogleHTTP    *http.Client
+	TurnstileHTTP *http.Client
+	DB            *pgxpool.Pool
+	Templates     *template.Template
+	Location      *time.Location
+	Triage        []Question
+	chatCancel    context.CancelFunc
+	chatDone      chan struct{}
 }
 
 func New(ctx context.Context) (*App, error) {
@@ -191,7 +192,7 @@ func (a *App) middleware(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://www.aparat.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-eval' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://www.youtube-nocookie.com https://www.aparat.com https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 		if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/sw.js" || r.URL.Path == "/manifest.webmanifest" {
 			next.ServeHTTP(w, r)
 			return
@@ -386,6 +387,7 @@ func (a *App) Handler() http.Handler {
 	m.HandleFunc("POST /applications/{id}/documents", a.uploadApplicationDocument)
 	m.HandleFunc("GET /applications/{id}/documents/{document}", a.applicationDocumentDownload)
 	m.HandleFunc("POST /auth/request", a.requestOTP)
+	m.HandleFunc("POST /provider/auth/request", a.requestProviderOTP)
 	m.HandleFunc("POST /auth/verify", a.verifyOTP)
 	m.HandleFunc("POST /logout", a.logout)
 	m.HandleFunc("GET /dashboard", a.dashboard)
@@ -615,7 +617,7 @@ func owned(r *http.Request, b Booking) bool {
 	s := sess(r)
 	// return s.User != nil && b.OwnerID == s.User.ID || b.Status == "draft" && b.SessionToken == s.Token
 	return (s.User != nil && b.OwnerID == s.User.ID) ||
-    (b.Status == "draft" && b.SessionToken == s.Token)
+		(b.Status == "draft" && b.SessionToken == s.Token)
 }
 func (a *App) bookings(ctx context.Context, where string, args ...any) ([]Booking, error) {
 	rows, err := a.DB.Query(ctx, "SELECT "+bookingColumns+" FROM bookings WHERE "+where+" ORDER BY paid_at DESC NULLS LAST,created_at DESC", args...)
