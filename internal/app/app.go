@@ -102,7 +102,12 @@ func New(ctx context.Context) (*App, error) {
 		db.Close()
 		return nil, err
 	}
-	triageData, _ := assets.Files.ReadFile("config/triage.json")
+	// triageData, _ := assets.Files.ReadFile("config/triage.json")
+	triageData, err := assets.Files.ReadFile("config/triage.json")
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("read embedded triage config: %w", err)
+	}
 	if path := os.Getenv("TRIAGE_CONFIG"); path != "" {
 		triageData, err = os.ReadFile(path)
 		if err != nil {
@@ -608,7 +613,9 @@ func (a *App) getBooking(r *http.Request) (Booking, error) {
 }
 func owned(r *http.Request, b Booking) bool {
 	s := sess(r)
-	return s.User != nil && b.OwnerID == s.User.ID || b.Status == "draft" && b.SessionToken == s.Token
+	// return s.User != nil && b.OwnerID == s.User.ID || b.Status == "draft" && b.SessionToken == s.Token
+	return (s.User != nil && b.OwnerID == s.User.ID) ||
+    (b.Status == "draft" && b.SessionToken == s.Token)
 }
 func (a *App) bookings(ctx context.Context, where string, args ...any) ([]Booking, error) {
 	rows, err := a.DB.Query(ctx, "SELECT "+bookingColumns+" FROM bookings WHERE "+where+" ORDER BY paid_at DESC NULLS LAST,created_at DESC", args...)

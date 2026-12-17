@@ -68,7 +68,13 @@ func (b *browser) get(path string) (string, int) {
 		b.t.Fatal(err)
 	}
 	defer res.Body.Close()
-	data, _ := io.ReadAll(res.Body)
+	// data, _ := io.ReadAll(res.Body)
+	// return string(data), res.StatusCode
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+    	b.t.Fatal("failed to read response body:", err)
+	}
+
 	return string(data), res.StatusCode
 }
 func (b *browser) post(path string, v url.Values) (string, int) {
@@ -84,7 +90,13 @@ func (b *browser) post(path string, v url.Values) (string, int) {
 		b.t.Fatal(err)
 	}
 	defer res.Body.Close()
-	data, _ := io.ReadAll(res.Body)
+	// data, _ := io.ReadAll(res.Body)
+	// return string(data), res.StatusCode
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+    	b.t.Fatal("failed to read response body:", err)
+	}
+
 	return string(data), res.StatusCode
 }
 func field(body, name string) string {
@@ -140,8 +152,17 @@ func TestIntegration(t *testing.T) {
 	}
 	defer a.Close()
 	ctx := context.Background()
+	// var dbname string
+	// a.DB.QueryRow(ctx, "SELECT current_database()").Scan(&dbname)
 	var dbname string
-	a.DB.QueryRow(ctx, "SELECT current_database()").Scan(&dbname)
+
+	if err := a.DB.QueryRow(
+    	ctx,
+    	"SELECT current_database()",
+	).Scan(&dbname); err != nil {
+    t.Fatal("failed to identify test database:", err)
+	}
+
 	if !strings.HasSuffix(dbname, "_test") {
 		t.Fatal("refusing to reset a database not suffixed _test")
 	}
